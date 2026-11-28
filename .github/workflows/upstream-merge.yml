@@ -41,6 +41,11 @@ jobs:
           git fetch upstream master
           BRANCH="upstream-sync/harper-$(date -u +%Y-%m-%d)"
           echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
+          if git merge-base --is-ancestor upstream/master HEAD; then
+            echo "Gramflow already has every Harper commit. Nothing to merge."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           git checkout -b "$BRANCH"
           if git merge upstream/master --no-commit --no-ff; then :; else
             python3 scripts/upstream/resolve_conflicts.py
@@ -52,10 +57,13 @@ jobs:
           git add -A
           git commit -m "Merge Harper master into Gramflow"
       - name: Branding check
+        if: steps.merge.outputs.skip != 'true'
         run: bash scripts/upstream/check_branding.sh
       - name: Run the grammar engine tests
+        if: steps.merge.outputs.skip != 'true'
         run: cargo test -p harper-core
       - name: Open the pull request
+        if: steps.merge.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
