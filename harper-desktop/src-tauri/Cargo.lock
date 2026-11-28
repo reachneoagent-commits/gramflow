@@ -3761,7 +3761,7 @@ dependencies = [
 
 [[package]]
 name = "gramflow-desktop"
-version = "3.0.15"
+version = "3.0.16"
 dependencies = [
  "accessibility",
  "accessibility-sys",
