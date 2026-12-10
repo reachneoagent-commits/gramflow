@@ -1,9 +1,15 @@
 name: Prepare Harper merge
 
-# Run this by hand after reading the "Harper update available" issue. It merges Harper on a new
-# branch, keeps Gramflow's name/version/updater settings, runs the tests and the branding check,
-# and opens a pull request on an upstream-sync/ branch (the launcher's Maintainer settings list it).
-# Merge the pull request yourself, with a merge commit, once you are happy with it.
+# Weekly, or by hand / from the launcher's Maintainer settings. Merges Harper, has Claude fix what
+# conflicts, tests it, merges it into the default branch and publishes a Gramflow release.
+# A failed merge, test or branding check stops before the default branch is touched.
+#
+# Secrets (set by the repo owner):
+#   CLAUDE_CODE_OAUTH_TOKEN  from `claude setup-token`; without it, unexpected conflicts stop the run
+#   UPSTREAM_PUSH_TOKEN      optional; needed if GitHub refuses the push because upstream's history
+#                            touches workflow files (Contents and Workflows read/write)
+#
+# Harper's code is built and read by the AI in the "build" job, which has no write access.
 
 on:
   workflow_dispatch:
@@ -11,69 +17,145 @@ on:
       skip_paths:
         description: "Folders to keep exactly as Gramflow has them (its workflows, Harper's website, other editors)"
         default: ".github packages/web .buildkite packages/wordpress-plugin packages/obsidian-plugin packages/vscode-plugin"
+  schedule:
+    - cron: "37 9 * * 1"
 
 permissions:
-  contents: write
-  pull-requests: write
-  issues: write
+  contents: read
 
-# The workflow adds a git remote named "upstream", and gh prefers it over origin. Pin gh to this
-# repository so issues and pull requests never go to Harper.
+concurrency:
+  group: upstream
+  cancel-in-progress: false
+
 env:
+  # The workflow adds a git remote named "upstream", and gh prefers it over origin.
   GH_REPO: ${{ github.repository }}
 
 jobs:
-  merge:
+  build:
     runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    outputs:
+      branch: ${{ steps.pack.outputs.branch }}
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: actions-rust-lang/setup-rust-toolchain@v1
         with:
           cache: false
+          rustflags: ""
       - name: Merge Harper on a new branch
         id: merge
+        env:
+          SKIP_PATHS: ${{ inputs.skip_paths || '.github packages/web .buildkite packages/wordpress-plugin packages/obsidian-plugin packages/vscode-plugin' }}
         run: |
           git config user.name "gramflow-upstream-bot"
           git config user.email "actions@users.noreply.github.com"
           git remote add upstream https://github.com/Automattic/harper.git
-          git fetch upstream master
-          BRANCH="upstream-sync/harper-$(date -u +%Y-%m-%d)"
-          echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
+          git fetch --no-tags upstream master
           if git merge-base --is-ancestor upstream/master HEAD; then
             echo "Gramflow already has every Harper commit. Nothing to merge."
-            echo "skip=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          BRANCH="upstream-sync/harper-$(date -u +%Y-%m-%d)"
+          echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
           git checkout -b "$BRANCH"
-          if git merge upstream/master --no-commit --no-ff; then :; else
-            python3 scripts/upstream/resolve_conflicts.py
-          fi
-          for path in ${{ inputs.skip_paths }}; do
-            git checkout HEAD -- "$path" 2>/dev/null || true
+          git merge upstream/master --no-commit --no-ff || true
+          for path in $SKIP_PATHS; do
+            git rm -rqf --ignore-unmatch "$path" >/dev/null
+            git checkout -q HEAD -- "$path" 2>/dev/null || true
           done
+          if ! python3 scripts/upstream/resolve_conflicts.py; then echo "needs_ai=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Resolve conflicts
+        if: steps.merge.outputs.needs_ai == 'true'
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          if [ -z "$CLAUDE_CODE_OAUTH_TOKEN" ]; then echo "::error::Conflicts need a person and there is no AI token."; exit 1; fi
+          npm install -g @anthropic-ai/claude-code
+          claude -p "$(cat scripts/upstream/resolve.md)" --max-turns 300 --allowedTools \
+            "Read,Edit,Write,Glob,Grep,Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git rm:*),Bash(git mv:*),Bash(git checkout:*)"
+      - name: Commit the merge
+        if: steps.merge.outputs.branch != ''
+        run: |
           python3 scripts/upstream/sync_versions.py
           git add -A
+          if git grep --cached -n -E '^(<<<<<<<|>>>>>>>) '; then echo "::error::Conflict markers are left."; exit 1; fi
           git commit -m "Merge Harper master into Gramflow"
-      - name: Branding check
-        if: steps.merge.outputs.skip != 'true'
-        run: bash scripts/upstream/check_branding.sh
-      - name: Run the grammar engine tests
-        if: steps.merge.outputs.skip != 'true'
-        run: cargo test -p harper-core
-      - name: Open the pull request
-        if: steps.merge.outputs.skip != 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Test
+        if: steps.merge.outputs.branch != ''
         run: |
-          git push origin "${{ steps.merge.outputs.branch }}"
-          BASE=$(git merge-base origin/${{ github.event.repository.default_branch }} upstream/master)
-          {
-            python3 scripts/upstream/summarize.py "$BASE" upstream/master
-            echo "---"
-            echo "Branding check and \`harper-core\` tests passed. The desktop app and extensions are built in the release workflow, so run a test release before publishing."
-          } > /tmp/pr.md
-          gh pr create --base "${{ github.event.repository.default_branch }}" \
-            --head "${{ steps.merge.outputs.branch }}" \
-            --title "Merge Harper updates" --body-file /tmp/pr.md
+          if { bash scripts/upstream/check_branding.sh && cargo test -p harper-core; } > "$RUNNER_TEMP/build.log" 2>&1; then
+            echo "BROKEN=false" >> "$GITHUB_ENV"
+          else
+            tail -100 "$RUNNER_TEMP/build.log"
+            echo "BROKEN=true" >> "$GITHUB_ENV"
+          fi
+      - name: Fix what the tests found
+        if: env.BROKEN == 'true'
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          if [ -z "$CLAUDE_CODE_OAUTH_TOKEN" ]; then echo "::error::The tests failed and there is no AI token."; exit 1; fi
+          command -v claude >/dev/null || npm install -g @anthropic-ai/claude-code
+          tail -600 "$RUNNER_TEMP/build.log" > .git/build.log
+          claude -p "$(cat scripts/upstream/resolve.md)
+          The merge is committed. The tests or branding check failed; the log is in .git/build.log. Fix every failure." --max-turns 200 --allowedTools \
+            "Read,Edit,Write,Glob,Grep,Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*)"
+          git add -A
+          git diff --cached --quiet || git commit -m "fix: tests after Harper merge"
+      - name: Test again
+        if: env.BROKEN == 'true'
+        run: bash scripts/upstream/check_branding.sh && cargo test -p harper-core
+      - name: Pack the branch
+        id: pack
+        if: steps.merge.outputs.branch != ''
+        env:
+          BRANCH: ${{ steps.merge.outputs.branch }}
+          BASE: ${{ github.event.repository.default_branch }}
+        run: |
+          git diff --quiet || git commit -qam "chore: update lock files after Harper merge"
+          git bundle create sync.bundle "origin/$BASE..$BRANCH"
+          echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: steps.merge.outputs.branch != ''
+        with:
+          name: sync
+          path: sync.bundle
+
+  ship:
+    needs: build
+    if: needs.build.outputs.branch != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.UPSTREAM_PUSH_TOKEN || github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: sync
+          path: ${{ runner.temp }}/sync
+      - name: Merge and release
+        env:
+          GH_TOKEN: ${{ secrets.UPSTREAM_PUSH_TOKEN || github.token }}
+          DISPATCH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ needs.build.outputs.branch }}
+          BASE: ${{ github.event.repository.default_branch }}
+        run: |
+          git config user.name "gramflow-upstream-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git fetch "$RUNNER_TEMP/sync/sync.bundle" "$BRANCH:$BRANCH"
+          if ! git diff --quiet "origin/$BASE...$BRANCH" -- .github; then
+            echo "::error::The update changes .github/. Not shipping it."; exit 1
+          fi
+          git checkout -q "$BASE"
+          git pull -q --ff-only
+          git merge -q --no-ff -m "Merge Harper updates ($(date +%F))" "$BRANCH"
+          git push origin "$BASE"
+          bash scripts/upstream/release.sh
