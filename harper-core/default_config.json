@@ -4592,6 +4592,13 @@
 						},
 						{
 							"Bool": {
+								"name": "Alienate",
+								"state": true,
+								"label": "Alienate"
+							}
+						},
+						{
+							"Bool": {
 								"name": "ALittleOfPractice",
 								"state": true,
 								"label": "A Little of Practice"
@@ -6572,6 +6579,13 @@
 								"name": "OutOfTheWindow",
 								"state": true,
 								"label": "Out (of) the Window"
+							}
+						},
+						{
+							"OneOfMany": {
+								"names": ["PreferIse", "PreferIze"],
+								"name": "PreferIse",
+								"labels": ["Prefer ‘-ise’", "Prefer ‘-ize’ (Oxford spelling)"]
 							}
 						},
 						{
