@@ -18,7 +18,7 @@ on:
         description: "Folders to keep exactly as Gramflow has them (its workflows, Harper's website, other editors)"
         default: ".github packages/web .buildkite packages/wordpress-plugin packages/obsidian-plugin packages/vscode-plugin"
   schedule:
-    - cron: "37 9 * * 1"
+    - cron: "17 14 * * 3"
 
 permissions:
   contents: read
