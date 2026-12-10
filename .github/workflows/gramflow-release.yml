@@ -189,3 +189,11 @@ jobs:
             gh api -X PATCH "repos/$REPO/releases/assets/$id" -f name="$new" > /dev/null
             echo "$name -> $new"
           done
+      # Only a complete set of installers is published; a failed build leaves the draft.
+      - name: Publish the release
+        if: needs.build.result == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RELEASE_ID: ${{ needs.create-release.outputs.release-id }}
+        run: gh api -X PATCH "repos/$REPO/releases/$RELEASE_ID" -F draft=false -f make_latest=true > /dev/null
