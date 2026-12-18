@@ -5180,6 +5180,13 @@
 						},
 						{
 							"Bool": {
+								"name": "DeathKnell",
+								"state": true,
+								"label": "Death Knell"
+							}
+						},
+						{
+							"Bool": {
 								"name": "DenyOffer",
 								"state": true,
 								"label": "Deny Offer"
