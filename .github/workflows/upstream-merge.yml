@@ -38,7 +38,7 @@ jobs:
     outputs:
       branch: ${{ steps.pack.outputs.branch }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -124,7 +124,7 @@ jobs:
           git diff --quiet || git commit -qam "chore: update lock files after Harper merge"
           git bundle create sync.bundle "origin/$BASE..$BRANCH"
           echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: steps.merge.outputs.branch != ''
         with:
           name: sync
@@ -138,11 +138,11 @@ jobs:
       contents: write
       actions: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           token: ${{ secrets.UPSTREAM_PUSH_TOKEN || github.token }}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: sync
           path: ${{ runner.temp }}/sync
