@@ -29,6 +29,7 @@ harper-core = { path = "../../harper-core" }
 harper-dictionary-wordlist = { path = "../../harper-dictionary-wordlist" }
 egui_commonmark = "0.23.0"
 fastrand = "2.5.0"
+getrandom = "0.3.4"
 tokio = { version = "1.52.1", default-features = false, features = [
     "io-std",
     "io-util",
