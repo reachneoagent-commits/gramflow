@@ -67,6 +67,13 @@ fn free_port() -> std::io::Result<u16> {
         .port())
 }
 
+/// A fresh secret from the operating system for each engine start.
+fn engine_token() -> Result<String, EngineError> {
+    let mut bytes = [0u8; 32];
+    getrandom::fill(&mut bytes).map_err(|error| EngineError::Start(error.to_string()))?;
+    Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
+}
+
 impl Engine {
     pub async fn start(binary: &Path, tier: Tier) -> Result<Engine, EngineError> {
         let model = tier
@@ -85,7 +92,7 @@ impl Engine {
     ) -> Result<Engine, EngineError> {
         let port = free_port().map_err(|error| EngineError::Start(error.to_string()))?;
         // Other programs on this computer can reach localhost ports, so require a secret.
-        let token: String = (0..32).map(|_| fastrand::alphanumeric()).collect();
+        let token = engine_token()?;
 
         let mut command = Command::new(binary);
         command
@@ -93,7 +100,8 @@ impl Engine {
             .arg(model)
             .args(["--host", "127.0.0.1", "--port"])
             .arg(port.to_string())
-            .args(["--api-key", &token])
+            // Not an argument: any user can list those with `ps`.
+            .env("LLAMA_API_KEY", &token)
             .args(["-c", CONTEXT_TOKENS, "-np", "1", "-ngl", "99", "--no-webui"])
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -234,6 +242,14 @@ fn parse_sse_line(line: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn engine_tokens_are_long_and_never_repeat() {
+        let (a, b) = (engine_token().unwrap(), engine_token().unwrap());
+        assert_eq!(a.len(), 64);
+        assert!(a.bytes().all(|c| c.is_ascii_hexdigit()));
+        assert_ne!(a, b);
+    }
 
     #[test]
     fn parses_a_content_delta() {
