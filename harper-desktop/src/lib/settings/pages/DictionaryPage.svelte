@@ -132,7 +132,7 @@ function exportDictionary() {
 		const link = document.createElement('a');
 
 		link.href = url;
-		link.download = 'harper-dictionary.txt';
+		link.download = 'gramflow-dictionary.txt';
 		link.click();
 		URL.revokeObjectURL(url);
 	} catch (error) {
