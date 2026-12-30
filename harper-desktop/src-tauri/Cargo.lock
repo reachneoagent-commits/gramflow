@@ -3761,7 +3761,7 @@ dependencies = [
 
 [[package]]
 name = "gramflow-desktop"
-version = "3.0.25"
+version = "3.0.26"
 dependencies = [
  "accessibility",
  "accessibility-sys",
@@ -3899,7 +3899,7 @@ dependencies = [
 
 [[package]]
 name = "harper-brill"
-version = "3.4.0"
+version = "3.5.0"
 dependencies = [
  "harper-pos-utils",
  "serde_json",
@@ -3907,7 +3907,7 @@ dependencies = [
 
 [[package]]
 name = "harper-context-ranker"
-version = "3.4.0"
+version = "3.5.0"
 dependencies = [
  "hashbrown 0.16.1",
  "serde",
@@ -3916,7 +3916,7 @@ dependencies = [
 
 [[package]]
 name = "harper-core"
-version = "3.4.0"
+version = "3.5.0"
 dependencies = [
  "ammonia",
  "bitflags 2.13.1",
@@ -3947,12 +3947,12 @@ dependencies = [
  "unicode-blocks",
  "unicode-script",
  "unicode-width",
- "zip 9.5.1",
+ "zip 9.10.1",
 ]
 
 [[package]]
 name = "harper-dictionary-wordlist"
-version = "3.4.0"
+version = "3.5.0"
 dependencies = [
  "harper-core",
  "itertools 0.14.0",
@@ -3961,7 +3961,7 @@ dependencies = [
 
 [[package]]
 name = "harper-pos-utils"
-version = "3.4.0"
+version = "3.5.0"
 dependencies = [
  "burn",
  "burn-ndarray",
@@ -3977,7 +3977,7 @@ dependencies = [
 
 [[package]]
 name = "harper-thesaurus"
-version = "3.4.0"
+version = "3.5.0"
 dependencies = [
  "hashbrown 0.16.1",
  "indexmap 2.14.2",
@@ -11078,9 +11078,9 @@ dependencies = [
 
 [[package]]
 name = "zip"
-version = "9.5.1"
+version = "9.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e3476fd497ac8af5b1ec7b51acab7bef380f7e8dd8e0487595bafd839417a302"
+checksum = "2818a6b0a5ec71ca380f55ac6af397b26bfdb8e3764115e2e628245e096a6611"
 dependencies = [
  "constant_time_eq",
  "crc32fast",
