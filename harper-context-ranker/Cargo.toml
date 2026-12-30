@@ -10,7 +10,7 @@ repository = "https://github.com/automattic/harper"
 workspace = true
 
 [dependencies]
-hashbrown = "0.16.1"
+hashbrown = "0.17.1"
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1.0.150"
 burn = { version = "0.19.1", default-features = false, features = ["std"], optional = true }

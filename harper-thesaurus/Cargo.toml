@@ -10,7 +10,7 @@ repository = "https://github.com/automattic/harper"
 workspace = true
 
 [dependencies]
-hashbrown = "0.16.0"
+hashbrown = "0.17.1"
 indexmap = "2.13.1"
 ruzstd = "0.9.0"
 
