@@ -535,7 +535,7 @@ fn request_accessibility_permission(
 }
 
 #[tauri::command]
-pub(crate) async fn start_highlighter_service(
+async fn start_highlighter_service(
     config: State<'_, Arc<Mutex<Config>>>,
     highlighter_service: State<'_, HighlighterService>,
 ) -> Result<bool, String> {
@@ -556,7 +556,7 @@ pub(crate) async fn start_highlighter_service(
 }
 
 #[tauri::command]
-pub(crate) async fn stop_highlighter_service(
+async fn stop_highlighter_service(
     config: State<'_, Arc<Mutex<Config>>>,
     highlighter_service: State<'_, HighlighterService>,
 ) -> Result<bool, String> {
